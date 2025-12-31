@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đếm Ngược 2026 - Pháo Hoa Đẹp + Có Tiếng Nổ</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #0d1b2a; overflow: hidden;
+            font-family: 'Arial', sans-serif;
+        }
+
+        canvas { position: absolute; top: 0; left: 0; z-index: 1; }
+
+        .container {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 10; pointer-events: none;
+            transition: opacity 1.5s ease;
+        }
+
+        h1 {
+            color: #fbd34d; font-size: clamp(2rem, 8vw, 3.5rem);
+            font-weight: 900; letter-spacing: 5px; margin-bottom: 30px;
+            text-shadow: 2px 2px 15px rgba(0,0,0,0.7);
+            text-transform: uppercase;
+        }
+
+        .countdown { display: flex; gap: 15px; }
+
+        .box {
+            background: #ffffff; color: #333;
+            width: clamp(80px, 22vw, 110px);
+            height: clamp(100px, 25vw, 130px);
+            border-radius: 12px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: clamp(2.5rem, 10vw, 4rem);
+            font-weight: 900;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        }
+
+        .btn-fullscreen {
+            position: absolute; bottom: 35%; left: 50%;
+            transform: translateX(-50%);
+            z-index: 25; padding: 12px 25px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255,255,255,0.4);
+            color: white; border-radius: 30px;
+            cursor: pointer; backdrop-filter: blur(8px);
+            display: flex; align-items: center; gap: 10px;
+            pointer-events: auto; transition: 0.3s;
+            font-size: 1rem;
+        }
+        .btn-fullscreen:hover { background: rgba(255, 255, 255, 0.25); }
+
+        .city-skyline {
+            position: absolute; bottom: 0; left: 0;
+            width: 100%; height: 25vh;
+            background: #050a10; z-index: 5;
+            clip-path: polygon(0% 100%, 0% 75%, 3% 75%, 3% 60%, 7% 60%, 7% 80%, 12% 80%, 12% 50%, 18% 50%, 18% 85%, 25% 85%, 25% 40%, 32% 40%, 32% 75%, 38% 75%, 38% 30%, 45% 30%, 45% 90%, 52% 90%, 52% 55%, 60% 55%, 60% 45%, 68% 45%, 68% 80%, 75% 80%, 75% 35%, 82% 35%, 82% 65%, 88% 65%, 88% 50%, 94% 50%, 94% 75%, 100% 75%, 100% 100%);
+        }
+
+        .newyear-overlay {
+            position: absolute; inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 1s ease;
+        }
+
+        .wish-text {
+            font-size: clamp(3.5rem, 10vw, 7rem);
+            font-weight: 900;
+            color: #fff;
+            text-align: center;
+            letter-spacing: 8px;
+            text-shadow: 0 0 50px #fbd34d, 0 0 80px #ff4d4d;
+            opacity: 0;
+            transform: scale(0.6);
+            transition: opacity 1.8s ease, transform 1.8s ease;
+        }
+
+        .wish-text.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .firework-button {
+            position: absolute;
+            bottom: 15%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            padding: 14px 30px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50px;
+            color: #fff;
+            font-size: clamp(1.2rem, 4vw, 2rem);
+            font-weight: 700;
+            text-shadow: 0 0 10px #fbd34d;
+            backdrop-filter: blur(10px);
+            cursor: pointer;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 1.5s ease;
+            pointer-events: none;
+        }
+
+        .firework-button.visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .firework-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-50%) scale(1.05);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="fwCanvas"></canvas>
+
+    <div class="container" id="countdownContainer">
+        <h1>ĐẾM NGƯỢC 2026</h1>
+        <div class="countdown">
+            <div class="box" id="h">00</div>
+            <div class="box" id="m">00</div>
+            <div class="box" id="s">10</div>
+        </div>
+    </div>
+
+    <div class="newyear-overlay" id="newyearOverlay">
+        <div class="wish-text" id="wishText">HAPPY NEW YEAR</div>
+    </div>
+
+    <button class="firework-button" id="fireworkBtn">
+        Xem pháo hoa thì ấn vô đây
+    </button>
+
+    <button class="btn-fullscreen" id="fsButton">
+        <span>⛶ Toàn màn hình</span>
+    </button>
+
+    <div class="city-skyline"></div>
+
+    <script>
+        // Fullscreen
+        (function(global){'use strict';var key={fullscreenEnabled:0,fullscreenElement:1,requestFullscreen:2,exitFullscreen:3,fullscreenchange:4,fullscreenerror:5};var webkit=['webkitFullscreenEnabled','webkitFullscreenElement','webkitRequestFullscreen','webkitExitFullscreen','webkitfullscreenchange','webkitfullscreenerror'];var moz=['mozFullScreenEnabled','mozFullScreenElement','mozRequestFullScreen','mozCancelFullScreen','mozfullscreenchange','mozfullscreenerror'];var ms=['msFullscreenEnabled','msFullscreenElement','msRequestFullscreen','msExitFullscreen','MSFullscreenChange','MSFullscreenError'];var doc=typeof window!=='undefined'&&typeof window.document!=='undefined'?window.document:{};var vendor='fullscreenEnabled'in doc&&Object.keys(key)||webkit[0]in doc&&webkit||moz[0]in doc&&moz||ms[0]in doc&&ms||[];var fscreen={requestFullscreen:function(e){return e[vendor[key.requestFullscreen]]()},get exitFullscreen(){return doc[vendor[key.exitFullscreen]].bind(doc)},get fullscreenElement(){return doc[vendor[key.fullscreenElement]]},addEventListener:function(t,h,o){return doc.addEventListener(vendor[key[t]],h,o)}};global.fscreen=fscreen;})(window);
+
+        const fsBtn = document.getElementById('fsButton');
+        fsBtn.addEventListener('click', () => {
+            if (!fscreen.fullscreenElement) {
+                fscreen.requestFullscreen(document.documentElement);
+            } else {
+                fscreen.exitFullscreen();
+            }
+        });
+
+        fscreen.addEventListener('fullscreenchange', () => {
+            fsBtn.style.opacity = fscreen.fullscreenElement ? "0" : "1";
+        });
+
+        // Countdown test 10 giây
+        const countdownContainer = document.getElementById('countdownContainer');
+        const newyearOverlay = document.getElementById('newyearOverlay');
+        const wishText = document.getElementById('wishText');
+        const fireworkBtn = document.getElementById('fireworkBtn');
+
+        let secondsLeft = 10;
+        let triggered = false;
+        let firstLoopCompleted = false;
+
+        function updateTestCountdown() {
+            if (triggered) return;
+
+            document.getElementById('h').innerText = "00";
+            document.getElementById('m').innerText = "00";
+            document.getElementById('s').innerText = secondsLeft.toString().padStart(2, '0');
+
+            secondsLeft--;
+
+            if (secondsLeft < 0 && !triggered) {
+                triggered = true;
+                countdownContainer.style.opacity = "0";
+                setTimeout(() => { countdownContainer.style.visibility = "hidden"; }, 1500);
+
+                newyearOverlay.style.opacity = "1";
+                newyearOverlay.style.visibility = "visible";
+
+                startFireworksShow();
+                startWishLoop();
+            }
+        }
+
+        setInterval(updateTestCountdown, 1000);
+        updateTestCountdown();
+
+        // Lời chúc luân phiên
+        const wishes = [
+            "HAPPY NEW YEAR",
+            "CHÚC MỪNG NĂM MỚI",
+            "AN KHANG",
+            "THỊNH VƯỢNG",
+            "VẠN SỰ NHƯ Ý",
+            "SỨC KHỎE DỒI DÀO",
+            "HẠNH PHÚC NGẬP TRÀN",
+            "BÌNH AN MAY MẮN",
+            "THÀNH CÔNG RỰC RỠ"
+        ];
+
+        let currentIndex = 0;
+
+        function startWishLoop() {
+            function showNextWish() {
+                wishText.classList.remove('active');
+
+                setTimeout(() => {
+                    wishText.textContent = wishes[currentIndex];
+                    wishText.classList.add('active');
+
+                    currentIndex = (currentIndex + 1) % wishes.length;
+
+                    if (currentIndex === 0 && !firstLoopCompleted) {
+                        firstLoopCompleted = true;
+                        fireworkBtn.classList.add('visible');
+                    }
+                }, 1800);
+            }
+
+            wishText.textContent = wishes[0];
+            wishText.classList.add('active');
+            currentIndex = 1;
+
+            setInterval(showNextWish, 5000);
+        }
+
+        fireworkBtn.addEventListener('click', () => {
+            window.location.href = "https://chucmungnammoi--lekimlam1605201.replit.app/";
+        });
+
+        // ================ ÂM THANH TIẾNG NỔ PHÁO HOA ================
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playExplosionSound() {
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+
+            osc.frequency.setValueAtTime(100, audioContext.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(20, audioContext.currentTime + 0.3);
+
+            gain.gain.setValueAtTime(0.8, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+
+            // Thêm tiếng nổ trắng (white noise) cho realistic
+            const noise = audioContext.createBufferSource();
+            const noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate * 0.3, audioContext.sampleRate);
+            const noiseData = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < noiseBuffer.length; i++) {
+                noiseData[i] = Math.random() * 2 - 1;
+            }
+            noise.buffer = noiseBuffer;
+
+            const noiseGain = audioContext.createGain();
+            noise.connect(noiseGain);
+            noiseGain.connect(audioContext.destination);
+            noiseGain.gain.setValueAtTime(0.4, audioContext.currentTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+
+            osc.start(audioContext.currentTime);
+            noise.start(audioContext.currentTime);
+            osc.stop(audioContext.currentTime + 0.5);
+            noise.stop(audioContext.currentTime + 0.3);
+        }
+
+        // ================ PHÁO HOA ĐẸP & MƯỢT (Realistic Trail) ================
+        const canvas = document.getElementById('fwCanvas');
+        const ctx = canvas.getContext('2d');
+        let fireworks = [];
+        let particles = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Firework {
+            constructor(sx, sy, tx, ty) {
+                this.x = sx;
+                this.y = sy;
+                this.sx = sx;
+                this.sy = sy;
+                this.tx = tx;
+                this.ty = ty;
+                this.distanceToTarget = Math.hypot(tx - sx, ty - sy);
+                this.distanceTraveled = 0;
+                this.coordinates = [];
+                this.coordinateCount = 3;
+                while (this.coordinateCount--) {
+                    this.coordinates.push([this.x, this.y]);
+                }
+                this.angle = Math.atan2(ty - sy, tx - sx);
+                this.speed = 2;
+                this.acceleration = 1.05;
+                this.brightness = 50 + Math.random() * 50;
+                this.hue = Math.random() * 360;
+                this.targetRadius = 1;
+            }
+
+            update(index) {
+                this.coordinates.pop();
+                this.coordinates.unshift([this.x, this.y]);
+
+                if (this.targetRadius < 8) this.targetRadius += 0.3;
+                else this.targetRadius = 1;
+
+                this.speed *= this.acceleration;
+                const vx = Math.cos(this.angle) * this.speed;
+                const vy = Math.sin(this.angle) * this.speed;
+                this.distanceTraveled = Math.hypot(this.x - this.sx, this.y - this.sy);
+
+                if (this.distanceTraveled >= this.distanceToTarget) {
+                    createParticles(this.tx, this.ty, this.hue);
+                    playExplosionSound(); // Phát tiếng nổ khi pháo nổ
+                    fireworks.splice(index, 1);
+                } else {
+                    this.x += vx;
+                    this.y += vy;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.coordinates[this.coordinates.length - 1][0], this.coordinates[this.coordinates.length - 1][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `hsl(${this.hue}, 100%, ${this.brightness}%)`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.tx, this.ty, this.targetRadius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, hue) {
+                this.x = x;
+                this.y = y;
+                this.coordinates = [];
+                this.coordinateCount = 5;
+                while (this.coordinateCount--) {
+                    this.coordinates.push([this.x, this.y]);
+                }
+                this.angle = Math.random() * Math.PI * 2;
+                this.speed = Math.random() * 10 + 1;
+                this.friction = 0.95;
+                this.gravity = 0.1;
+                this.hue = hue + (Math.random() * 60 - 30);
+                this.brightness = 50 + Math.random() * 50;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.015 + 0.005;
+            }
+
+            update(index) {
+                this.coordinates.pop();
+                this.coordinates.unshift([this.x, this.y]);
+
+                this.speed *= this.friction;
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed + this.gravity;
+
+                this.alpha -= this.decay;
+
+                if (this.alpha <= this.decay) {
+                    particles.splice(index, 1);
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.moveTo(this.coordinates[this.coordinates.length - 1][0], this.coordinates[this.coordinates.length - 1][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `hsla(${this.hue}, 100%, ${this.brightness}%, ${this.alpha})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        function createParticles(x, y, hue) {
+            let count = 100;
+            while (count--) {
+                particles.push(new Particle(x, y, hue));
+            }
+        }
+
+        function startFireworksShow() {
+            fireworks.push(new Firework(canvas.width / 2, canvas.height, canvas.width / 2, canvas.height * 0.2));
+
+            setInterval(() => {
+                const sx = Math.random() * canvas.width;
+                const tx = sx + (Math.random() - 0.5) * 200;
+                const ty = Math.random() * (canvas.height * 0.4) + canvas.height * 0.1;
+                fireworks.push(new Firework(sx, canvas.height, tx, ty));
+            }, 900);
+        }
+
+        function animate() {
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = 'lighter';
+
+            fireworks.forEach((fw, i) => { fw.update(i); fw.draw(); });
+            particles.forEach((p, i) => { p.update(i); p.draw(); });
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // Người dùng cần tương tác lần đầu để bật âm thanh (chính sách trình duyệt)
+        document.body.addEventListener('click', () => {
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }, { once: true });
+    </script>
+</body>
+  </html>
